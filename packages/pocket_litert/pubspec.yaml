@@ -1,0 +1,16 @@
+name: pocket_litert
+description: Android LiteRT-LM bridge for Pocket Lab.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+  flutter: '>=3.38.1'
+dependencies:
+  flutter:
+    sdk: flutter
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.israel.pocket_litert
+        pluginClass: PocketLitertPlugin
