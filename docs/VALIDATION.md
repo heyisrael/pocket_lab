@@ -14,7 +14,7 @@
 
 No Android phone, emulator or complete Android SDK build is available in this workspace. No APK or successful device inference is claimed.
 
-On the S22 Ultra:
+On physical Android device testing:
 
 1. Download 270M on CPU with an authorized model token; confirm live byte progress and cancellation. Repeat with 1B when the smaller model works.
 2. Import valid and invalid .litertlm files; confirm rejection/ready states, then restart and use the installed local copy.

@@ -1,12 +1,12 @@
 # Pocket Lab
 
-Native Flutter implementation of the supplied Pocket Lab HTML handoff. Flutter widgets draw the interface; there is no WebView and no canned inference output.
+Native Flutter implementation of the Pocket Lab playground. Flutter widgets draw the interface; there is no WebView and no canned inference output.
 
-## Run on your S22 Ultra
+## How to Run
 
 Keep your working **Flutter 3.38.1 / Dart 3.10** installation. An SDK upgrade is not required.
 
-Open the extracted `pocket_lab` directory in IntelliJ IDEA or Android Studio, with both Flutter and Dart plugins enabled. Set the **Flutter SDK** to `/Users/aderojuisrael/development/flutter` (not its `bin/cache/dart-sdk` subdirectory). Select the included **Pocket Lab** run configuration and your connected Android phone.
+Open the `pocket_lab` directory in IntelliJ IDEA or Android Studio, with both Flutter and Dart plugins enabled. Set your **Flutter SDK** directory in your IDE (not its `bin/cache/dart-sdk` subdirectory). Select the included **Pocket Lab** run configuration and your connected Android device.
 
 ```bash
 flutter pub get
@@ -25,7 +25,7 @@ Android and web runners are included. If you need to regenerate them, run `bash 
 - Each task has its own system instruction. Translation includes the selected language. Previous conversation messages are passed as native roles, and conversations/settings/model selection persist locally.
 - The benchmark uses the exact three supplied prompts in fresh conversations. Native TTFT, prefill and decode rates are exposed by the Android bridge. Total time is measured from prompt submission through stream completion. Unavailable values stay blank, and stopped runs are excluded from averages. Report copying exports real JSON data.
 
-The preview banner, sample reply labels, sample timings and sample-file button are removed. First-time gated downloads require one necessary access dialog: accept the model's Hugging Face terms, then enter a read token. Tokens are used for that request and never saved. Imports require no token or network. Imported files are copied into private storage; extension and completeness checks precede LiteRT-LM's format/runtime compatibility validation. A failed validation cannot mark a model ready. No unverified claim about model identity is made from its filename.
+First-time gated downloads require one necessary access dialog: accept the model's Hugging Face terms, then enter a read token. Tokens are used for that request and never saved. Imports require no token or network. Imported files are copied into private storage; extension and completeness checks precede LiteRT-LM's format/runtime compatibility validation. A failed validation cannot mark a model ready. No unverified claim about model identity is made from its filename.
 
 ## Runtime
 
@@ -42,7 +42,7 @@ flutter analyze
 flutter test
 ```
 
-See `docs/VALIDATION.md` for completed checks and the physical-device checklist. Source checks and widget tests do not establish successful model loading on a physical S22 Ultra.
+See `docs/VALIDATION.md` for completed checks and the physical-device checklist. Source checks and widget tests do not establish successful model loading on a physical Android device.
 
 ## Source map
 
