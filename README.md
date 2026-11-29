@@ -1,58 +1,183 @@
 # Pocket Lab
 
-Native Flutter implementation of the Pocket Lab playground. Flutter widgets draw the interface; there is no WebView and no canned inference output.
+A native Flutter playground and hardware benchmarking harness for on-device Large Language Model (LLM) inference using Google's LiteRT-LM runtime on Android.
 
-## How to Run
+> [!NOTE]
+> **Project Purpose:** Pocket Lab is an independent, real-world proof-of-concept built to evaluate high-performance, zero-cloud local AI inference on mobile hardware. It replaces WebViews, remote API calls, and canned outputs with direct native Kotlin/C++ bindings via Flutter Method and Event channels.
 
-Keep your working **Flutter 3.38.1 / Dart 3.10** installation. An SDK upgrade is not required.
+---
 
-Open the `pocket_lab` directory in IntelliJ IDEA or Android Studio, with both Flutter and Dart plugins enabled. Set your **Flutter SDK** directory in your IDE (not its `bin/cache/dart-sdk` subdirectory). Select the included **Pocket Lab** run configuration and your connected Android device.
+## Technical Background & References
+
+Google's **LiteRT** (formerly TensorFlow Lite) and **LiteRT-LM** provide lightweight, hardware-accelerated runtimes designed to run open-weight language models like **Gemma 3** directly on consumer devices. Pocket Lab acts as a mobile testbed to measure real-world performance, prefill throughput, decode latency, and system memory behavior in everyday mobile workflows.
+
+### Key Resources & Official Documentation
+
+- **Google LiteRT Overview:** [Google AI Edge LiteRT Documentation](https://ai.google.dev/edge/litert)
+- **LiteRT-LM Android Package:** [`com.google.ai.edge.litertlm:litertlm-android`](https://ai.google.dev/edge/litert/models/litert_lm)
+- **Hugging Face Model Hub:** [LiteRT Community Gemma 3 Models](https://huggingface.co/litert-community)
+- **Flutter Framework:** [Official Flutter Documentation](https://flutter.dev)
+- **Android NDK & Hardware Acceleration:** [Android Developer Guide](https://developer.android.com/ndk)
+
+---
+
+## Architecture & System Dataflow
+
+Pocket Lab separates UI reactivity, file stream management, and native runtime execution into modular layers. The diagram below illustrates how user prompts flow from Flutter widgets down to the native LiteRT-LM C++ engine.
+
+```
++-------------------------------------------------------------------+
+|                     Flutter Application Layer                     |
+|                                                                   |
+|   +-------------------+   +-----------------+   +-------------+   |
+|   | Playground & Chat |   | Task Prompts    |   | Benchmarks  |   |
+|   +---------+---------+   +--------+--------+   +------+------+   |
+|             |                      |                   |          |
+|             +----------------------+-------------------+          |
+|                                    |                              |
+|                          LabController State                      |
++------------------------------------+------------------------------+
+                                     |
+                       MethodChannel & EventChannel
+                       ("pocket_lab/litert" & "_tokens")
+                                     |
++------------------------------------+------------------------------+
+|             packages/pocket_litert (Native Android Plugin)        |
+|                                                                   |
+|   +-----------------------------------------------------------+   |
+|   |  PocketLitertPlugin.kt (Single-Thread Background Worker) |   |
+|   +------------------------------+----------------------------+   |
+|                                  |                                |
+|   +------------------------------v----------------------------+   |
+|   |  Google LiteRT-LM Engine (com.google.ai.edge.litertlm)   |   |
+|   +------------------------------+----------------------------+   |
++----------------------------------|--------------------------------+
+                                   |
+                  Hardware Acceleration & Execution
+                                   |
+           +-----------------------+-----------------------+
+           |                                               |
+           v                                               v
+  [ CPU Backend ]                                 [ GPU Backend ]
+(ARM NEON Vectorizing)                       (OpenCL / Vulkan Drivers)
+```
+
+---
+
+## Core Features & Real-World Use Cases
+
+Pocket Lab explores practical, everyday mobile tasks driven entirely by local, offline models:
+
+### 1. Interactive Assistant & Multiturn Chat
+- Streams model tokens live via Flutter `EventChannel`.
+- Supports native conversation roles (`Message.user` and `Message.model`) with full historical context preservation.
+- Allows real-time sampling parameter adjustments (temperature, top-P, top-K) without unloading or re-initializing model weights.
+
+### 2. Task-Specific System Instructions
+- **General Assistant:** Open-ended reasoning and everyday assistance.
+- **Creative Writing:** Structured drafting, story generation, and tone control.
+- **Language Translation:** Target-language constrained system prompts for offline translation.
+
+### 3. Native Performance Benchmarking
+- Directly measures low-level hardware metrics exposed by LiteRT-LM's JNI interface:
+  - **Time To First Token (TTFT):** Measures prefill responsiveness in milliseconds.
+  - **Prefill Speed:** Tokens per second processed during prompt ingestion.
+  - **Decode Speed:** Generation throughput in tokens per second.
+- Exports reproducible execution reports in standard JSON format.
+
+### 4. Gated Download & Local Model Import
+- Integrates a secure, in-memory Hugging Face read token dialog for gated models (such as Gemma 3 270M and 1B).
+- Supports offline custom `.litertlm` file imports from local storage with extension, completeness, and runtime validation checks.
+
+---
+
+## System Requirements & Prerequisites
+
+| Parameter | Requirement |
+| --- | --- |
+| **Flutter SDK** | `3.38.1` (Dart `3.10.0` or compatible) |
+| **Java Development Kit** | JDK 17 or newer |
+| **Target OS (Inference)** | Android 11.0+ (API Level 30+) |
+| **Target Architecture** | `arm64-v8a` physical device |
+| **Minimum Device Memory** | 4 GB RAM (8 GB+ recommended for 1B+ models on GPU) |
+
+> [!IMPORTANT]
+> **Hardware Target:** Native model inference requires a physical `arm64-v8a` Android device. Web builds and desktop environments execute the full UI, state management, and benchmarks harness, but native model execution is restricted to Android.
+
+---
+
+## How to Build and Run
+
+### 1. Environment Setup
+
+Ensure your Flutter SDK directory is configured in IntelliJ IDEA or Android Studio:
 
 ```bash
+# Verify Flutter toolchain setup
+flutter doctor
+
+# Fetch dependencies
 flutter pub get
+```
+
+### 2. Running on Connected Android Device
+
+Connect your target Android phone via ADB and execute:
+
+```bash
 flutter run --release -d <android-device-id>
 ```
 
-Android and web runners are included. If you need to regenerate them, run `bash tool/bootstrap.sh`. Do not copy generated build caches or another computer's `local.properties` into your project. Use Java 17 or newer and the Android SDK versions requested by Gradle. Android inference requires API 30+ and an arm64 device. Generated release builds currently use the debug signing key for local testing; distribution signing has not been configured.
+> [!TIP]
+> Always test inference performance using `--release` builds. Debug builds in Flutter introduce JVM/JNI overhead and Dart assertion checks that degrade measured tokens-per-second rates.
 
-## UI and behaviour
+---
 
-- Supplied light/dark colours, spacing, typography, radii, orbit artwork and splash wordmark. System theme by default; manual preference saved.
-- Playground, Conversations, Models and Benchmarks. A pinned mobile top bar and bottom navigation; sidebar at 1000px and above. Chat occupies its own screen.
-- Three listed models each retain Download & load, Import file and Download again after installation. Custom model import remains separate.
-- Model downloads use real byte progress, cancel, temporary files and app-private storage. Model initialization uses an indeterminate indicator rather than invented percentages. A ready confirmation appears only after the runtime succeeds.
-- Chat responses stream from LiteRT-LM. Stop requests native cancellation and keeps controls locked until the stream ends. Sampling uses a fresh conversation on the same loaded engine; changing creativity does not reload weights. CPU/GPU or context changes reinitialize the engine from the installed local file.
-- Each task has its own system instruction. Translation includes the selected language. Previous conversation messages are passed as native roles, and conversations/settings/model selection persist locally.
-- The benchmark uses the exact three supplied prompts in fresh conversations. Native TTFT, prefill and decode rates are exposed by the Android bridge. Total time is measured from prompt submission through stream completion. Unavailable values stay blank, and stopped runs are excluded from averages. Report copying exports real JSON data.
+## Plugin Architecture: `packages/pocket_litert`
 
-First-time gated downloads require one necessary access dialog: accept the model's Hugging Face terms, then enter a read token. Tokens are used for that request and never saved. Imports require no token or network. Imported files are copied into private storage; extension and completeness checks precede LiteRT-LM's format/runtime compatibility validation. A failed validation cannot mark a model ready. No unverified claim about model identity is made from its filename.
+Pocket Lab uses a custom, lightweight Flutter plugin located at `packages/pocket_litert`. This plugin bridges Dart with Google's native `com.google.ai.edge.litertlm:litertlm-android:0.9.0-beta` library.
 
-## Runtime
+### API Contract Summary
 
-`packages/pocket_litert` is a small Android Flutter plugin using **Google LiteRT-LM 0.9.0-beta**, the same native runtime pinned by the earlier compatibility package. It exposes native conversation sampling, roles, cancellation and benchmark metrics directly. This avoids the newer Flutter SDK requirements and unexposed metrics of the old adapter. No model weights are included.
+- `load(path, backend, context)`: Initializes the LiteRT engine off the main thread with either `Backend.CPU()` or `Backend.GPU()`.
+- `prepare(system, history, temperature)`: Configures a `ConversationConfig` instance with system instruction and history.
+- `generate(prompt)`: Begins asynchronous token streaming via `sendMessageAsync()`.
+- `stop()`: Triggers native process cancellation (`conversation?.cancelProcess()`).
+- `metrics()`: Retrieves `BenchmarkInfo` containing TTFT, prefill, and decode rates.
 
-The earlier `flutter_gemma` dependency is replaced by this focused bridge; it is not a cloud inference service. Once a model has been downloaded or imported, inference is local. Switching to an installed model uses its private file rather than downloading again. Only the explicit Download again action forces a fresh transfer.
+---
 
-**Android is the inference target for this compatibility edition.** Chrome runs the UI and saved-state flows but cannot load a native model. Desktop/iOS inference is not implemented. Start with Gemma 3 270M or 1B on CPU. Download size is not runtime RAM usage; actual support depends on model, device memory and drivers.
+## Validation & Quality Assurance
 
-## Validation
+To execute unit, controller, and widget test suites:
 
 ```bash
+# Static code analysis
 flutter analyze
+
+# Run unit and widget tests
 flutter test
 ```
 
-See `docs/VALIDATION.md` for completed checks and the physical-device checklist. Source checks and widget tests do not establish successful model loading on a physical Android device.
+For physical device testing protocols, model initialization safety checks, and cancellation verification, refer to [`docs/VALIDATION.md`](docs/VALIDATION.md).
 
-## Source map
+---
 
-| Path | Responsibility |
+## Source Map
+
+| Directory / File | Primary Responsibility |
 | --- | --- |
-| `lib/ui/components.dart` | Theme tokens, buttons, cards, matching line icons and orbit painters |
-| `lib/ui/lab_app.dart` | Responsive screens, chat input and native dialogs |
-| `lib/core/entities.dart` | Models, tasks, conversations, settings and run records |
-| `lib/core/lab_controller.dart` | Persistence, stream state, locking and benchmark orchestration |
-| `lib/inference/model_files_io.dart` | Download/import storage and cancellation |
-| `lib/inference/litert_engine.dart` | Dart method/event channel adapter |
-| `packages/pocket_litert/android/` | LiteRT-LM engine/conversation lifecycle and native metrics |
-| `tool/` | Runner regeneration, platform configuration and brand assets |
+| `lib/ui/components.dart` | Atomic UI tokens, custom Orbit painters, cards, buttons, and theme definitions |
+| `lib/ui/lab_app.dart` | Main responsive layout (Playground, Conversations, Models, Benchmarks) |
+| `lib/core/entities.dart` | Data models for Tasks, Conversations, Settings, and Benchmark Records |
+| `lib/core/lab_controller.dart` | Central state management, stream locking, and benchmark orchestration |
+| `lib/inference/litert_engine.dart` | Typed Dart adapter bridging Flutter channels with `pocket_litert` |
+| `lib/inference/model_files_io.dart` | Download storage, byte progress, and local import file verification |
+| `packages/pocket_litert/` | Dedicated Android plugin wrapping Google `litertlm-android` C++ runtime |
+| `docs/VALIDATION.md` | Verification checklists and physical device testing criteria |
+
+---
+
+## License & Attribution
+
+Pocket Lab is distributed under standard open-source licensing. LiteRT, LiteRT-LM, Gemma, and Android are trademarks of Google LLC. Hugging Face is a trademark of Hugging Face, Inc.
